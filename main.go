@@ -4,17 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"os"
-	"slices"
-	"sort"
 	"strconv"
 	"strings"
 )
-
-type Vacancy struct {
-	Company string
-	Grade   string
-	Salary  int
-}
 
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
@@ -43,23 +35,22 @@ L:
 			}
 			salary, err := strconv.Atoi(parts[3])
 			if err != nil {
-				fmt.Println("salary must be integer")
+				printErrors("Salary must be an integer:", err)
 				continue
 			}
 
-			jobOpenings = append(jobOpenings, Vacancy{
-				Company: parts[1],
-				Grade:   parts[2],
-				Salary:  salary,
-			})
+			vacancy, err := NewVacancy(parts[1], parts[2], salary)
+			if err != nil {
+				printErrors("Failed to add vacancy:", err)
+				continue
+			}
+
+			jobOpenings = append(jobOpenings, vacancy)
 
 			fmt.Println("Vacancy added successfully")
 
 		case "list":
-			for _, vacancy := range jobOpenings {
-				fmt.Printf("company: %s\ngrade: %s\nsalary: %d\n", vacancy.Company, vacancy.Grade, vacancy.Salary)
-				fmt.Println("----------")
-			}
+			printVacancies(jobOpenings)
 		case "top":
 			if len(parts) != 2 {
 				fmt.Println("Usage: top <N>")
@@ -68,31 +59,17 @@ L:
 
 			top, err := strconv.Atoi(parts[1])
 			if err != nil {
-				fmt.Println("top must be integer")
+				printErrors("N must be an integer:", err)
 				continue
 			}
 
-			if top <= 0 {
-				fmt.Println("top must be more than 0")
+			result, err := topVacancies(jobOpenings, top)
+			if err != nil {
+				printErrors("Failed to get top vacancies:", err)
 				continue
 			}
 
-			if top > len(jobOpenings) {
-				top = len(jobOpenings)
-			}
-
-			topList := slices.Clone(jobOpenings)
-
-			sort.Slice(topList, func(i, j int) bool {
-				return topList[i].Salary > topList[j].Salary
-			})
-
-			result := topList[:top]
-
-			for _, vacancy := range result {
-				fmt.Printf("company: %s\ngrade: %s\nsalary: %d\n", vacancy.Company, vacancy.Grade, vacancy.Salary)
-				fmt.Println("----------")
-			}
+			printVacancies(result)
 
 		case "exit":
 			break L
@@ -103,7 +80,7 @@ L:
 	}
 
 	if err := scanner.Err(); err != nil {
-		fmt.Println("input error", err)
+		printErrors("Input error:", err)
 	}
 
 	fmt.Println("done")
